@@ -5,6 +5,9 @@
   "formatter": true,
   "experimental": {
     "full_codemode": true,
+    "codemode_agents": true,
+    "sqlite_fts": true,
+    "compaction_jobs": true,
   },
   "compaction": {
     "auto": true,
