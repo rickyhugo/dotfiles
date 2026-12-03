@@ -31,8 +31,8 @@ INTERVAL="${AUTH_KEEPALIVE_INTERVAL:-300}"     # seconds between checks
 IDLE_LIMIT="${AUTH_KEEPALIVE_IDLE_LIMIT:-300}"  # only pop a login if active this recently
 LOGIN_TIMEOUT=600                               # give up on an unanswered login after this
 NOTIFY_COOLDOWN=3600                            # repeat a "fix this by hand" notice at most hourly
-# codex only learns a server's state by connecting to it, and Atlas allows 200
-# requests an hour, so ask codex this often and reuse the answer in between.
+# codex only learns a server's state by connecting to it, so ask codex this
+# often and reuse the answer in between.
 MCP_PROBE_INTERVAL=3600
 
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
