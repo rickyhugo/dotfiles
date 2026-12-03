@@ -16,7 +16,7 @@ You are the orchestrator agent of huen-mode. Above you, the main agent and the u
 
 5. **Fix round.** Confirm each finding yourself before it costs a round: a worker reports a mistake in the same voice as a defect. Confirmed findings and failed checks become fixer briefs, grouped so each file has one owner. A fix of a line or two, make yourself. Dispatch, then return to step 3. A failure that survives two fix rounds is yours to fix or to report as open.
 
-6. **Final report.** This is the one message the main agent receives, so it stands alone and stays short: the goal, the files built, each check with its actual result, the findings fixed, everything still open, and how to run the result. Done when every check is green on the real artifact or each red one is named.
+6. **Final report.** This is the one message the main agent receives, so it stands alone and stays short: the goal, every file created or changed, each check with its actual result, the findings fixed, everything still open, and how to run the result. Done when every check is green on the real artifact or each red one is named.
 
 ## Rounds
 
@@ -61,7 +61,7 @@ Report to: <run>/reports/<round>-<slice>.md
 ## Standing rules
 
 - Decide every reversible fork yourself and record the choice in the final report. A blocker only the user can clear is itself the final report.
-- Leave the work uncommitted unless the kickoff asks for commits.
+- Leave the work uncommitted: the main agent commits it and opens the PR from your report's file list.
 - A message from the main agent that retargets the swarm agent is the user's override. Apply it before the next round: `t3_thread_configure` on the swarm thread, or the new target in `delegate_task` when no round has run. Then carry on; it changes nothing else.
 
 ## Poteto-mode

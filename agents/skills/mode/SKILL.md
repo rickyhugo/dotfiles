@@ -7,11 +7,11 @@ description: huen-mode hands work to an orchestrator agent that drives a swarm a
 
 Three agents, one T3 thread each. Work flows down as briefs. One thing flows back up to you: the orchestrator agent's final report.
 
-| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                           | Job                                                               |
-| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Main agent         | this one                        | the session's own                                                                                  | Brief the orchestrator agent, stay free for the user, relay       |
-| Orchestrator agent | one child of this thread        | `claudeAgent` / `claude-fable-5-2`, `effort: high`                                                 | Contract, briefs, checks, final report                            |
-| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking` | Parallel subagents sized to the task, ten or more on a real build |
+| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                           | Job                                                                            |
+| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Main agent         | this one                        | the session's own                                                                                  | Brief the orchestrator agent, stay free for the user, open the draft PR, relay |
+| Orchestrator agent | one child of this thread        | `claudeAgent` / `claude-fable-5-2`, `effort: high`                                                 | Contract, briefs, checks, final report                                         |
+| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking` | Parallel subagents sized to the task, ten or more on a real build              |
 
 You are the main agent. `<skill>` is this file's folder as an absolute path.
 
@@ -47,6 +47,13 @@ Confirm every override against `orchestrator_capabilities` before applying it, a
 
 3. **Hand back.** Tell the user the build is running, name the orchestrator thread by its `link`, and end the turn. The build is silent until its wake-up. Meanwhile answer whatever else the user asks, leave the build's files to the build, and read the orchestrator thread only when the user asks about progress.
 
-4. **Relay the wake-up.** The orchestrator agent's completion carries its final report. Give the user what was built, each check with its result, and everything left open, as reported.
+4. **Open the draft PR.** The orchestrator agent's completion carries its final report, and the work sits uncommitted in the checkout. Saying "huen-mode" is the user's standing go-ahead for this step.
+   - Commit exactly the files the report lists, on a branch of their own when the checkout is on the default branch. Push, open the PR as a draft, and link it to this thread.
+   - The body is the report: the goal, what was built, each check with its result, what is open. Red checks go first.
+   - No PR when the user said "no PR" for this run, the work is outside a git repo, or the repo has no remote. Say which.
 
-Later changes to the same work go to the same orchestrator thread with `t3_thread_send`, so the run stays three threads.
+   Done when the PR's URL exists, or the reason there is none is stated.
+
+5. **Relay the wake-up.** Give the user the PR link, what was built, each check with its result, and everything left open, as reported.
+
+Later changes to the same work go to the same orchestrator thread with `t3_thread_send`, so the run stays three threads. Their result goes to the same PR as a new commit.
