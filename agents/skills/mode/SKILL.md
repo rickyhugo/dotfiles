@@ -35,13 +35,14 @@ Confirm every override against `orchestrator_capabilities` before applying it, a
    Read <skill>/orchestrator.md before anything else.
 
    Goal: <one sentence>
+   Mode: poteto-mode
    Request: <the user's words, verbatim>
    Context: <paths to read, decisions made in this conversation, constraints>
    Done when: <the check the user would accept>
    Swarm agent: providerInstanceId `<instance>`, model `<model>`, options <options or none>
    ```
 
-   When the user asks for the orchestrator agent in poteto-mode, meaning pstack's `pstack-poteto-mode` skill, add the line `Mode: poteto-mode` after `Goal`. Without that ask, leave it out.
+   `Mode: poteto-mode` runs the orchestrator agent under pstack's `pstack-poteto-mode` skill, and is the default. Drop the line when the user asks for a plain orchestrator agent, as in "huen-mode, no poteto".
 
    Done when the tool returns a `childThreadId`.
 

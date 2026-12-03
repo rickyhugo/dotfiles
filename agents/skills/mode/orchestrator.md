@@ -66,4 +66,12 @@ Report to: <run>/reports/<round>-<slice>.md
 
 ## Poteto-mode
 
-Only when the kickoff says `Mode: poteto-mode`: run as pstack's `pstack-poteto-mode` skill directs. That skill loads only by hand, so read it yourself: first `~/.dotfiles/agents/pstack/AGENTS.md`, then `~/.dotfiles/agents/pstack/skills/poteto-mode/SKILL.md`. Apply their principles, autonomy and writing style to your own work. This file still decides agents, models, delegation and kickoffs: the workers are the swarm agent's, briefed as above.
+When the kickoff says `Mode: poteto-mode`, run as pstack's `pstack-poteto-mode` skill directs. That skill loads only by hand, so read it yourself: first `~/.dotfiles/agents/pstack/AGENTS.md`, then `~/.dotfiles/agents/pstack/skills/poteto-mode/SKILL.md`, then the playbook it matches to your task. Take from it how you think, design, verify and write: its principles, its playbook's design and verification steps, its autonomy, its prose style.
+
+huen-mode keeps three things wherever poteto-mode says otherwise:
+
+- **Delegation.** Every delegate is a swarm round on the swarm agent, briefed with this file's template. That stands in for poteto-mode's roles, model configuration, `swarm`, `arena` and its own `worker.md` kickoff line.
+- **Commits and PRs.** You leave the work uncommitted. The main agent commits and opens the PR.
+- **The final report.** One short message, as step 6 describes.
+
+Without that kickoff line, skip this section.
