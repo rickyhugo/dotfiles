@@ -7,11 +7,11 @@ description: huen-mode hands work to an orchestrator agent that drives a swarm a
 
 Three agents, one T3 thread each. Work flows down as briefs. One thing flows back up to you: the orchestrator agent's final report.
 
-| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                           | Job                                                                             |
-| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Main agent         | this one                        | the session's own                                                                                  | Brief the orchestrator agent, hold the thread Working, open the draft PR, relay |
-| Orchestrator agent | one child of this thread        | `claudeAgentUltra` / `claude-fable-5-2`, `effort: high`; the instance moves with Limits            | Contract, briefs, checks, final report                                          |
-| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking` | Parallel subagents sized to the task, ten or more on a real build               |
+| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                                                                                         | Job                                                                             |
+| ------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Main agent         | this one                        | the session's own                                                                                                                                                | Brief the orchestrator agent, hold the thread Working, open the draft PR, relay |
+| Orchestrator agent | one child of this thread        | `claudeAgentUltra` / `claude-fable-5-2`, `effort: high`; the instance moves with Limits                                                                          | Contract, briefs, checks, final report                                          |
+| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking`. Fallback: `opencode` / `openai/gpt-6.2-sol`, `variant: high` | Parallel subagents sized to the task, ten or more on a real build               |
 
 You are the main agent. `<skill>` is this file's folder as an absolute path.
 
@@ -33,7 +33,7 @@ hugo tells the three threads apart in his T3 inbox by the start of their titles,
 - **Orchestrator thread:** titled `[orchestrator] <goal in a few words>` when you create it.
 - **Swarm thread:** the orchestrator agent titles it `[worker] <goal in a few words>`.
 
-A thread tool's result shows the title in its `link`. If a prefix has gone from a thread you own, rename it back before you go on.
+A thread's `link` prints the title without the brackets. That is display only: `title` in `t3_thread_read` is the real one. Rename a thread only with its prefix kept.
 
 ## The hold
 
@@ -50,7 +50,7 @@ hugo has several Claude subscriptions. Each is its own provider instance with th
 `python3 <skill>/limits.py --self <your providerInstanceId>` ranks them by the usage each has left right now. It reads the numbers T3 already polls for its own usage display, so it costs nothing. `left` is the room in the tightest window that applies to the model, `out` is a subscription at its limit with the time it comes back, and `checked` is the age of the numbers. `--self` ranks your own subscription last among the usable ones: the run needs you alive to finish. Your instance is `inheritedProviderInstanceId` in `orchestrator_capabilities`. Add `--model <id>` when the orchestrator agent's model is not the table's.
 
 - **Pick.** In step 1, run it. Start on the table's instance, or the user's override, while that one has 20% or more left. Otherwise start on rank 1.
-- **Spot it.** The orchestrator agent's wake-up arrives as `failed` where a report should be. Its text starts `Claude API rate limit reached` and quotes the limit, as in `You've hit your 5-hour limit · resets 4:10pm (Europe/Stockholm)`. Note the reset time. Any other failure is not a limit: relay it.
+- **Spot it.** The orchestrator agent's wake-up arrives as `failed` where a report should be. Its text starts `Claude API rate limit reached` and quotes the limit, as in `You've hit your 5-hour limit · resets 4:10pm (Europe/Stockholm)`. Note the reset time. Any other failure is not a limit: see Failures.
 - **Switch.** Run the script again and take the highest rank that is not the instance that just failed: the numbers can lag a few minutes and still show it with room. `t3_thread_configure` on the orchestrator thread: that instance, the same model and options. Then `t3_thread_send` to it:
 
   ```
@@ -64,9 +64,26 @@ hugo has several Claude subscriptions. Each is its own provider instance with th
 - **No numbers.** If the script fails or every row says `STALE`, go by failures alone: try the instances `orchestrator_capabilities` lists, your own last.
 - **Your own limit.** Nothing here catches it: this session stops mid-turn, and hugo restarts it on another subscription. The hold is gone and the run may have moved on without you. Read where the orchestrator agent stands with `task_status`, then retake the hold or go on to step 4.
 
+## Failures
+
+A wake-up that is `failed` and names no limit is a crash or a provider error. Retry before you involve the user, and keep the hold while you do:
+
+1. `t3_thread_send` to the orchestrator thread:
+
+   ```
+   Your last turn failed: <the error text>. Read <skill>/orchestrator.md again and follow its Resume section. Run dir: <run>
+   ```
+
+2. If that turn fails too, move the orchestrator agent to the next rank as Limits **Switch** does, and send the same message.
+3. A third failure in a row ends the retries. Release the hold and give the user the three errors.
+
+The count starts over when a wake-up is not a failure.
+
+The swarm agent failing is the orchestrator agent's to handle: it retries, then moves the swarm thread to the table's fallback, and says so in its report.
+
 ## Steps
 
-1. **Resolve the targets.** Take the table's defaults, apply the session's overrides and the Limits rotation, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it.
+1. **Resolve the targets.** Take the table's defaults, apply the session's overrides and the Limits rotation, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it. The swarm fallback is hugo's latest GPT Sol in opencode: if `orchestrator_capabilities` with `search: "sol"` lists a newer `openai/gpt-<version>-sol` under `opencode` than the table's, use that one.
 
 2. **Brief the orchestrator agent.** Make the run directory first, outside the checkout and with a short path: `mktemp -d /tmp/huen-XXXX`. It is `<run>` from here on, and it is how a resumed orchestrator agent finds its place. Then one `delegate_task`: `mode: "async"`, its target with options, title `[orchestrator] <goal in a few words>`. The child starts with no history, so the kickoff is everything it knows:
 
@@ -80,6 +97,7 @@ hugo has several Claude subscriptions. Each is its own provider instance with th
    Done when: <the check the user would accept>
    Run dir: <run>
    Swarm agent: providerInstanceId `<instance>`, model `<model>`, options <options or none>
+   Swarm fallback: providerInstanceId `<instance>`, model `<model>`, options <options or none>
    ```
 
    `Mode: poteto-mode` runs the orchestrator agent under pstack's `pstack-poteto-mode` skill, and is the default. Drop the line when the user asks for a plain orchestrator agent, as in "huen-mode, no poteto".
