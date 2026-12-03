@@ -25,6 +25,16 @@ The user may retarget the orchestrator agent or the swarm agent by name at any p
 
 Confirm every override against `orchestrator_capabilities` before applying it, and tell the user in one line what now runs where.
 
+## Thread names
+
+hugo tells the three threads apart in his T3 inbox by the start of their titles, so each one keeps its prefix for as long as it exists: `[main]`, `[orchestrator]`, `[worker]`.
+
+- **This thread:** before step 2, read its title with `t3_thread_read` and, if the prefix is missing, `t3_thread_update` with `action: "rename"` to `[main] <the title it has>`.
+- **Orchestrator thread:** titled `[orchestrator] <goal in a few words>` when you create it.
+- **Swarm thread:** the orchestrator agent titles it `[worker] <goal in a few words>`.
+
+A thread tool's result shows the title in its `link`. If a prefix has gone from a thread you own, rename it back before you go on.
+
 ## The hold
 
 hugo wants this thread to read as Working in T3 for the whole run, and to stop only when it needs him or is done. A running delegate does not keep that state on its own, and waiting on it turn by turn would spend this agent's tokens on nothing. So the main agent keeps a hold: a background shell that only sleeps, marked with `t3_background_wait`. This use is his explicit ask.
@@ -58,7 +68,7 @@ hugo has several Claude subscriptions. Each is its own provider instance with th
 
 1. **Resolve the targets.** Take the table's defaults, apply the session's overrides and the Limits rotation, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it.
 
-2. **Brief the orchestrator agent.** Make the run directory first, outside the checkout and with a short path: `mktemp -d /tmp/huen-XXXX`. It is `<run>` from here on, and it is how a resumed orchestrator agent finds its place. Then one `delegate_task`: `mode: "async"`, its target with options, title `huen-mode orchestrator: <goal>`. The child starts with no history, so the kickoff is everything it knows:
+2. **Brief the orchestrator agent.** Make the run directory first, outside the checkout and with a short path: `mktemp -d /tmp/huen-XXXX`. It is `<run>` from here on, and it is how a resumed orchestrator agent finds its place. Then one `delegate_task`: `mode: "async"`, its target with options, title `[orchestrator] <goal in a few words>`. The child starts with no history, so the kickoff is everything it knows:
 
    ```
    Read <skill>/orchestrator.md before anything else.
