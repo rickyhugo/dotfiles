@@ -126,13 +126,24 @@ Only a `BLOCKED` from the orchestrator agent brings a conflict to hugo: the two 
 4. **Ask for the root check.** The orchestrator agent's completion carries its final report. hugo wants the problem, issue or feature fixed at its root, with no lazy patch and no one-off workaround, so nothing is committed until the orchestrator agent has answered for that. Keep the hold and `t3_thread_send` it:
 
    ```
-   Root check. Follow the Root check section of <skill>/orchestrator.md and answer for the work as it stands.
+   Root check. Follow the Root check section of <skill>/orchestrator.md and answer for the work as it stands. Pass limit: 2.
    ```
+
+   The pass limit is 2 unless the user names another for the run, as in "huen-mode, 5 root passes". It is the cap on how many times the orchestrator agent may read the diff and fix what it finds before it must stop.
 
    Its answer wakes you as the report did. Only one answer lets the work through:
    - `ROOT: yes`, with the cause and the `file:line` that removes it. Go on to step 5.
    - `BLOCKED`, with the one question only the user can answer before a root fix is possible. No PR: go to step 6 with the question.
-   - Anything else is not an answer. That covers a `yes` missing the cause or the line, a `no`, and a workaround named as acceptable. Send it back, saying what is missing, and wait again. A patch is never shipped and never listed as open: hugo's rule is that the orchestrator agent works until only root fixes remain.
+   - `ROOT: stuck`, when the pass limit ran out with a patch still in the diff. No PR, and you reach out to hugo yourself, at once:
+     - Release the hold.
+     - Send a push notification if you have a tool for one, such as `PushNotification`: one line, under 200 characters, starting `huen-mode stuck:` and naming the work.
+     - Open your message with `Needs you: not fixed at the root after <n> passes`. Then each patch that remains with its `file:line`, what each pass tried, and what the root fix would take. The rest of step 6's relay comes after that.
+
+     What happens next is his call: more passes, a different approach, or stop.
+
+   - Anything else is not an answer. That covers a `yes` missing the cause or the line, a `no`, and a workaround named as acceptable. Send it back, saying what is missing, and wait again. Two send-backs at most: a third bad answer counts as `ROOT: stuck`.
+
+   A patch is never shipped and never listed as open. hugo's rule is that only root fixes go into a PR, and the pass limit bounds how long the run tries for them.
 
    The orchestrator agent fixes what it finds before it answers, so the answer may carry a new final report: use the newest. Every new report gets its own root check. A report that is a blocker only the user can clear skips this step and the next.
 

@@ -69,7 +69,7 @@ Report to: <run>/reports/<round>-<slice>.md
 
 ## Root check
 
-After your final report, the main agent asks whether the work is fixed at its root. hugo ships no lazy patch and no one-off workaround, so this check has one passing answer, and you work until you can give it. Read the diff as it stands with that one question, as if someone else had written it.
+After your final report, the main agent asks whether the work is fixed at its root. hugo ships no lazy patch and no one-off workaround, so this check has one passing answer, and you work toward it for as many passes as the main agent's message allows. Read the diff as it stands with that one question, as if someone else had written it.
 
 Fixed at its root means:
 
@@ -80,8 +80,10 @@ Signs of a patch: a guard, retry, sleep, timeout, clamp or swallowed error aroun
 
 1. Read the whole diff, new files included, for those signs. Write the cause in one sentence. If you cannot, you have not found it yet.
 2. Replace every patch you find with the root fix: a line or two yourself, more as a fix round. A root fix that reaches further than the request is still the fix: widen the contract and run the rounds it needs. Then run the checks again, as in step 3.
-3. Repeat 1 and 2 until a full read finds no patch. A patch that survives is not something to report as open. The two-round limit of the fix round does not apply here.
+3. Repeat 1 and 2 until a full read finds no patch. One read with its fixes is a pass, and the main agent's message names the pass limit. Keep the count in `state.md`: it carries on if the main agent sends your answer back. The two-round limit of the fix round does not apply here; the pass limit does.
 4. Reply. The first line is `ROOT: yes`, then the cause, the `file:line` that removes it, and what this check made you change. If anything changed since your last final report, give the report again below that line.
+
+If the last pass allowed still finds a patch, stop and reply `ROOT: stuck`: each patch that remains with its `file:line`, what each pass tried, and what the root fix would take. Do not call it fixed, and do not list it as open work.
 
 The only other reply is `BLOCKED`, and only when the root fix needs something you cannot decide or reach: a product decision, access, a change outside the checkout. Give the one question the user must answer and what you will do with each answer. Hard, slow or large is not blocked.
 
