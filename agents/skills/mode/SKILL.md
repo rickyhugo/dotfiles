@@ -10,7 +10,7 @@ Three agents, one T3 thread each. Work flows down as briefs. One thing flows bac
 | Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                                                                                         | Job                                                                             |
 | ------------------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Main agent         | this one                        | the session's own                                                                                                                                                | Brief the orchestrator agent, hold the thread Working, open the draft PR, relay |
-| Orchestrator agent | one child of this thread        | `claudeAgentUltra` / `claude-fable-5-2`, `effort: high`; the instance moves with Limits                                                                          | Contract, briefs, checks, final report                                          |
+| Orchestrator agent | one child of this thread        | `claudeAgentUltra` / `claude-fable-5-2`, `effort: high`; the instance moves with Limits. Fallback: `codex` / `gpt-6.2-astra`, `reasoningEffort: high`            | Contract, briefs, checks, final report                                          |
 | Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking`. Fallback: `opencode` / `openai/gpt-6.2-sol`, `variant: high` | Parallel subagents sized to the task, ten or more on a real build               |
 
 You are the main agent. `<skill>` is this file's folder as an absolute path.
@@ -60,7 +60,8 @@ hugo has several Claude subscriptions. Each is its own provider instance with th
   Keep the hold. Tell the user in one line which subscription ran out, when it resets, and what the orchestrator agent runs on now.
 
 - **Remember.** The switch holds like an override. An instance that failed stays out until its reset time, whatever the script says, for this run and for later ones in the session.
-- **All out.** The script's last line names the first one back. Release the hold and tell the user that time. When he says to continue, switch and send as above.
+- **All out.** Every Claude subscription is at its limit: the script ranks none usable, or each one has failed. Move the orchestrator agent to the table's fallback, hugo's latest GPT Astra in Codex: if `orchestrator_capabilities` with `search: "astra"` lists a newer `gpt-<version>-astra` under `codex` than the table's, use that one. `t3_thread_configure` on the orchestrator thread, then send the Switch message. Keep the hold, and tell the user in one line that the run is on Astra and when the first Claude subscription is back.
+- **On Astra.** It stays for the rest of the run, and goes into the final report. A limit there reads differently: any `failed` wake-up that names a usage or rate limit counts. Then nothing is left: release the hold and tell the user when the first Claude subscription is back. When he says to continue, switch to it and send as above.
 - **No numbers.** If the script fails or every row says `STALE`, go by failures alone: try the instances `orchestrator_capabilities` lists, your own last.
 - **Your own limit.** Nothing here catches it: this session stops mid-turn, and hugo restarts it on another subscription. The hold is gone and the run may have moved on without you. Read where the orchestrator agent stands with `task_status`, then retake the hold or go on to step 4.
 
@@ -74,7 +75,7 @@ A wake-up that is `failed` and names no limit is a crash or a provider error. Re
    Your last turn failed: <the error text>. Read <skill>/orchestrator.md again and follow its Resume section. Run dir: <run>
    ```
 
-2. If that turn fails too, move the orchestrator agent to the next rank as Limits **Switch** does, and send the same message.
+2. If that turn fails too, move the orchestrator agent to the next rank as Limits **Switch** does, or to Astra when no rank is left, and send the same message.
 3. A third failure in a row ends the retries. Release the hold and give the user the three errors.
 
 The count starts over when a wake-up is not a failure.
