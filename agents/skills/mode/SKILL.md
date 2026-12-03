@@ -47,13 +47,15 @@ hugo wants this thread to read as Working in T3 for the whole run, and to stop o
 
 A run can stall with no wake-up at all: a hung tool call, a lost completion, a swarm round that never returns. hugo has seen the main agent wait on such a run indefinitely, so every 10 minutes the hold wakes you to look.
 
-- **Look.** Read the newest item of the orchestrator thread and of the swarm thread, `t3_thread_read` with `view: "activity"` and `limit: 1`. The swarm thread's id is the `childThreadId` in `<run>/state.md`. Also list what under `<run>` changed in the last 10 minutes: `find <run> -newermt '-10 minutes' -type f`. Write the two item ids to `<run>/check-in.md`.
+- **Look.** Read the newest item of the orchestrator thread and of the swarm thread, `t3_thread_read` with `view: "activity"` and `limit: 1`. The swarm thread's id is the `childThreadId` in `<run>/state.md`. Note each thread's `status` too, from the `thread` object of the same read. Also list what under `<run>` changed in the last 10 minutes: `find <run> -newermt '-10 minutes' -type f`. Write the two item ids to `<run>/check-in.md`. Then run `python3 <skill>/limits.py --self <your providerInstanceId>`.
+- **Dead without a wake-up.** The orchestrator thread's `status` is `failed` or `interrupted`, so its wake-up was lost, and waiting longer finds nothing: a thread that failed stays quiet, and the stall rule below would take 20 minutes to notice. Act at once. If its newest error names a usage limit, follow Limits **Spot** and **Switch**. Any other error is Failures. A swarm thread that is `failed` or `interrupted` while the orchestrator waits on it is a failed round: send the Check-in message below, naming the swarm thread's error.
+- **Limit near.** The orchestrator's instance shows `out`, or under 5% left, while its thread is still working or waiting. Switch it now as Limits **Switch** does, with `t3_thread_configure` only: it applies on the thread's next turn, so that turn does not start on a subscription that cannot finish it. Send no Resume message, since no turn has died. Tell the user in one line.
 - **Moving** means either item id differs from the last check-in, or a file changed. Take a new hold and end the turn, saying nothing to the user.
 - **Done without a wake-up.** The orchestrator thread is idle and its newest item is its final report. Read it with `task_status` and go on as if it had woken you.
 - **Stalled, first time.** Nothing moved. `t3_thread_send` to the orchestrator thread:
 
   ```
-  Check-in: nothing in this run has moved for 10 minutes. Read <run>/state.md. If a swarm round is stuck, cancel it and dispatch its briefs again. If you are blocked, say so. Otherwise carry on.
+  Check-in: nothing in this run has moved for 10 minutes. Read <run>/state.md. Read the swarm thread's status first: if it is failed or interrupted, follow the swarm failure rule in <skill>/orchestrator.md at once. If a swarm round is stuck, cancel it and dispatch its briefs again. If you are blocked, say so. Otherwise carry on.
   ```
 
 - **Stalled, second time in a row.** The orchestrator agent is hung. `task_cancel` its delegate task, then send the Failures message. This counts as a failure there, so the Failures retries and limits apply from here.
