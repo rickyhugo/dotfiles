@@ -39,9 +39,26 @@ A thread's `link` prints the title without the brackets. That is display only: `
 
 hugo wants this thread to read as Working in T3 for the whole run, and to stop only when it needs him or is done. A running delegate does not keep that state on its own, and waiting on it turn by turn would spend this agent's tokens on nothing. So the main agent keeps a hold: a background shell that only sleeps, marked with `t3_background_wait`. This use is his explicit ask.
 
-- **Take it:** start `sleep 7000` as a background shell with the two-hour timeout, then call `t3_background_wait` with its task id.
-- **Keep it:** the hold survives your turns. Answering the user mid-run leaves it in place. If it exits before the run ends, take a new one.
+- **Take it:** start `sleep 600` as a background shell, then call `t3_background_wait` with its task id.
+- **Keep it:** the hold survives your turns. Answering the user mid-run leaves it in place. It runs out every 10 minutes and wakes you: that wake is a check-in. Do it, then take a new hold.
 - **Release it:** `t3_background_wait` with `waiting: false` for that id, then stop the shell. Release only when the next move is the user's: the run is done, or it needs his input.
+
+## Check-ins
+
+A run can stall with no wake-up at all: a hung tool call, a lost completion, a swarm round that never returns. hugo has seen the main agent wait on such a run indefinitely, so every 10 minutes the hold wakes you to look.
+
+- **Look.** Read the newest item of the orchestrator thread and of the swarm thread, `t3_thread_read` with `view: "activity"` and `limit: 1`. The swarm thread's id is the `childThreadId` in `<run>/state.md`. Also list what under `<run>` changed in the last 10 minutes: `find <run> -newermt '-10 minutes' -type f`. Write the two item ids to `<run>/check-in.md`.
+- **Moving** means either item id differs from the last check-in, or a file changed. Take a new hold and end the turn, saying nothing to the user.
+- **Done without a wake-up.** The orchestrator thread is idle and its newest item is its final report. Read it with `task_status` and go on as if it had woken you.
+- **Stalled, first time.** Nothing moved. `t3_thread_send` to the orchestrator thread:
+
+  ```
+  Check-in: nothing in this run has moved for 10 minutes. Read <run>/state.md. If a swarm round is stuck, cancel it and dispatch its briefs again. If you are blocked, say so. Otherwise carry on.
+  ```
+
+- **Stalled, second time in a row.** The orchestrator agent is hung. `task_cancel` its delegate task, then send the Failures message. This counts as a failure there, so the Failures retries and limits apply from here.
+
+Tell the user only when the run moves to Failures, in one line.
 
 ## Limits
 
@@ -122,7 +139,7 @@ Only a `BLOCKED` from the orchestrator agent brings a conflict to hugo: the two 
 
    Done when the tool returns a `childThreadId`.
 
-3. **Take the hold**, then tell the user the build is running and name the orchestrator thread by its `link`. The build is silent until its wake-up. Meanwhile answer whatever else the user asks, leave the build's files to the build, and read the orchestrator thread only when the user asks about progress.
+3. **Take the hold**, then tell the user the build is running and name the orchestrator thread by its `link`. The build is silent until its wake-up, apart from the Check-ins. Meanwhile answer whatever else the user asks, leave the build's files to the build, and read the orchestrator thread only when the user asks about progress.
 
 4. **Ask for the root check.** The orchestrator agent's completion carries its final report. hugo wants the problem, issue or feature fixed at its root, with no lazy patch and no one-off workaround, so nothing is committed until the orchestrator agent has answered for that. Keep the hold and `t3_thread_send` it:
 
