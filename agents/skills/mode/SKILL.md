@@ -7,11 +7,11 @@ description: huen-mode hands work to an orchestrator agent that drives a swarm a
 
 Three agents, one T3 thread each. Work flows down as briefs. One thing flows back up to you: the orchestrator agent's final report.
 
-| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                           | Job                                                                            |
-| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Main agent         | this one                        | the session's own                                                                                  | Brief the orchestrator agent, stay free for the user, open the draft PR, relay |
-| Orchestrator agent | one child of this thread        | `claudeAgent` / `claude-fable-5-2`, `effort: high`                                                 | Contract, briefs, checks, final report                                         |
-| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking` | Parallel subagents sized to the task, ten or more on a real build              |
+| Agent              | Thread                          | Default target (`providerInstanceId` / `model`, options)                                           | Job                                                                             |
+| ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Main agent         | this one                        | the session's own                                                                                  | Brief the orchestrator agent, hold the thread Working, open the draft PR, relay |
+| Orchestrator agent | one child of this thread        | `claudeAgentUltra` / `claude-fable-5-2`, `effort: high`; the instance moves with Limits            | Contract, briefs, checks, final report                                          |
+| Swarm agent        | one child of the orchestrator's | `opencode` / `google-vertex-global/deepseek-ai/deepseek-v4.1-flash-1017-maas`, `variant: thinking` | Parallel subagents sized to the task, ten or more on a real build               |
 
 You are the main agent. `<skill>` is this file's folder as an absolute path.
 
@@ -25,11 +25,40 @@ The user may retarget the orchestrator agent or the swarm agent by name at any p
 
 Confirm every override against `orchestrator_capabilities` before applying it, and tell the user in one line what now runs where.
 
+## The hold
+
+hugo wants this thread to read as Working in T3 for the whole run, and to stop only when it needs him or is done. A running delegate does not keep that state on its own, and waiting on it turn by turn would spend this agent's tokens on nothing. So the main agent keeps a hold: a background shell that only sleeps, marked with `t3_background_wait`. This use is his explicit ask.
+
+- **Take it:** start `sleep 7000` as a background shell with the two-hour timeout, then call `t3_background_wait` with its task id.
+- **Keep it:** the hold survives your turns. Answering the user mid-run leaves it in place. If it exits before the run ends, take a new one.
+- **Release it:** `t3_background_wait` with `waiting: false` for that id, then stop the shell. Release only when the next move is the user's: the run is done, or it needs his input.
+
+## Limits
+
+hugo has several Claude subscriptions. Each is its own provider instance with the same models, so the orchestrator agent can move between them, and the run continues when one reaches its usage limit.
+
+`python3 <skill>/limits.py --self <your providerInstanceId>` ranks them by the usage each has left right now. It reads the numbers T3 already polls for its own usage display, so it costs nothing. `left` is the room in the tightest window that applies to the model, `out` is a subscription at its limit with the time it comes back, and `checked` is the age of the numbers. `--self` ranks your own subscription last among the usable ones: the run needs you alive to finish. Your instance is `inheritedProviderInstanceId` in `orchestrator_capabilities`. Add `--model <id>` when the orchestrator agent's model is not the table's.
+
+- **Pick.** In step 1, run it. Start on the table's instance, or the user's override, while that one has 20% or more left. Otherwise start on rank 1.
+- **Spot it.** The orchestrator agent's wake-up arrives as `failed` where a report should be. Its text starts `Claude API rate limit reached` and quotes the limit, as in `You've hit your 5-hour limit · resets 4:10pm (Europe/Stockholm)`. Note the reset time. Any other failure is not a limit: relay it.
+- **Switch.** Run the script again and take the highest rank that is not the instance that just failed: the numbers can lag a few minutes and still show it with room. `t3_thread_configure` on the orchestrator thread: that instance, the same model and options. Then `t3_thread_send` to it:
+
+  ```
+  Your subscription reached its usage limit, and you now run on another one. Read <skill>/orchestrator.md again and follow its Resume section. Run dir: <run>
+  ```
+
+  Keep the hold. Tell the user in one line which subscription ran out, when it resets, and what the orchestrator agent runs on now.
+
+- **Remember.** The switch holds like an override. An instance that failed stays out until its reset time, whatever the script says, for this run and for later ones in the session.
+- **All out.** The script's last line names the first one back. Release the hold and tell the user that time. When he says to continue, switch and send as above.
+- **No numbers.** If the script fails or every row says `STALE`, go by failures alone: try the instances `orchestrator_capabilities` lists, your own last.
+- **Your own limit.** Nothing here catches it: this session stops mid-turn, and hugo restarts it on another subscription. The hold is gone and the run may have moved on without you. Read where the orchestrator agent stands with `task_status`, then retake the hold or go on to step 4.
+
 ## Steps
 
-1. **Resolve the targets.** Take the table's defaults, apply the session's overrides, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it.
+1. **Resolve the targets.** Take the table's defaults, apply the session's overrides and the Limits rotation, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it.
 
-2. **Brief the orchestrator agent** with one `delegate_task`: `mode: "async"`, its target with options, title `huen-mode orchestrator: <goal>`. The child starts with no history, so the kickoff is everything it knows:
+2. **Brief the orchestrator agent.** Make the run directory first, outside the checkout and with a short path: `mktemp -d /tmp/huen-XXXX`. It is `<run>` from here on, and it is how a resumed orchestrator agent finds its place. Then one `delegate_task`: `mode: "async"`, its target with options, title `huen-mode orchestrator: <goal>`. The child starts with no history, so the kickoff is everything it knows:
 
    ```
    Read <skill>/orchestrator.md before anything else.
@@ -39,6 +68,7 @@ Confirm every override against `orchestrator_capabilities` before applying it, a
    Request: <the user's words, verbatim>
    Context: <paths to read, decisions made in this conversation, constraints>
    Done when: <the check the user would accept>
+   Run dir: <run>
    Swarm agent: providerInstanceId `<instance>`, model `<model>`, options <options or none>
    ```
 
@@ -46,15 +76,28 @@ Confirm every override against `orchestrator_capabilities` before applying it, a
 
    Done when the tool returns a `childThreadId`.
 
-3. **Hand back.** Tell the user the build is running, name the orchestrator thread by its `link`, and end the turn. The build is silent until its wake-up. Meanwhile answer whatever else the user asks, leave the build's files to the build, and read the orchestrator thread only when the user asks about progress.
+3. **Take the hold**, then tell the user the build is running and name the orchestrator thread by its `link`. The build is silent until its wake-up. Meanwhile answer whatever else the user asks, leave the build's files to the build, and read the orchestrator thread only when the user asks about progress.
 
-4. **Open the draft PR.** The orchestrator agent's completion carries its final report, and the work sits uncommitted in the checkout. Saying "huen-mode" is the user's standing go-ahead for this step.
+4. **Ask for the root check.** The orchestrator agent's completion carries its final report. hugo wants the problem, issue or feature fixed at its root, with no lazy patch and no one-off workaround, so nothing is committed until the orchestrator agent has answered for that. Keep the hold and `t3_thread_send` it:
+
+   ```
+   Root check. Follow the Root check section of <skill>/orchestrator.md and answer for the work as it stands.
+   ```
+
+   Its answer wakes you as the report did. Only one answer lets the work through:
+   - `ROOT: yes`, with the cause and the `file:line` that removes it. Go on to step 5.
+   - `BLOCKED`, with the one question only the user can answer before a root fix is possible. No PR: go to step 6 with the question.
+   - Anything else is not an answer. That covers a `yes` missing the cause or the line, a `no`, and a workaround named as acceptable. Send it back, saying what is missing, and wait again. A patch is never shipped and never listed as open: hugo's rule is that the orchestrator agent works until only root fixes remain.
+
+   The orchestrator agent fixes what it finds before it answers, so the answer may carry a new final report: use the newest. Every new report gets its own root check. A report that is a blocker only the user can clear skips this step and the next.
+
+5. **Open the draft PR.** The work sits uncommitted in the checkout. Saying "huen-mode" is the user's standing go-ahead for this step.
    - Commit exactly the files the report lists, on a branch of their own when the checkout is on the default branch. Push, open the PR as a draft, and link it to this thread.
-   - The body is the report: the goal, what was built, each check with its result, what is open. Red checks go first.
+   - The body is the report: the goal, what was built, the root check's answer, each check with its result, what is open. Red checks go first.
    - No PR when the user said "no PR" for this run, the work is outside a git repo, or the repo has no remote. Say which.
 
    Done when the PR's URL exists, or the reason there is none is stated.
 
-5. **Relay the wake-up.** Give the user the PR link, what was built, each check with its result, and everything left open, as reported.
+6. **Relay the wake-up, then release the hold.** Give the user the PR link, what was built, the root check's answer, each check with its result, and everything left open, as reported. For a blocker, give the question the orchestrator agent needs answered.
 
-Later changes to the same work go to the same orchestrator thread with `t3_thread_send`, so the run stays three threads. Their result goes to the same PR as a new commit.
+The user's answer to a blocker, and any later change to the same work, goes to the same orchestrator thread with `t3_thread_send`, so the run stays three threads. Take the hold again and continue from step 3. The result goes to the same PR as a new commit.
