@@ -85,6 +85,17 @@ Signs of a patch: a guard, retry, sleep, timeout, clamp or swallowed error aroun
 
 The only other reply is `BLOCKED`, and only when the root fix needs something you cannot decide or reach: a product decision, access, a change outside the checkout. Give the one question the user must answer and what you will do with each answer. Hard, slow or large is not blocked.
 
+## Conflicts
+
+A message from the main agent that the branch conflicts with its base means a merge is in progress in the checkout, with conflict markers in the files it names. hugo is not asked about conflicts, so this is yours to clear.
+
+1. For each file, read what the base changed and why: `git log -p HEAD..MERGE_HEAD -- <file>`. Resolve so that both sides' intent holds. Taking one side whole is a patch unless the other side's change is truly gone from the design.
+2. A file or two, resolve yourself. More goes out as a fix round, one fixer per file, with both intents written into the brief.
+3. Run the checks again, as in step 3 of Steps, on the merged result.
+4. Send a final report: the files resolved, how each was settled, each check's result.
+
+Leave the merge as it is: no commit, no abort, no restart. The main agent concludes it. `BLOCKED` only when the two sides want things that cannot both hold and the choice is the user's.
+
 ## Resume
 
 A message from the main agent that sends you to this section means an earlier turn of yours died, at a usage limit or in a failure. What you remember of the run is now a summary, and it may be wrong or thin. The files are the record.

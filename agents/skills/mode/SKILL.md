@@ -81,6 +81,23 @@ The count starts over when a wake-up is not a failure.
 
 The swarm agent failing is the orchestrator agent's to handle: it retries, then moves the swarm thread to the table's fallback, and says so in its report.
 
+## Conflicts
+
+hugo does not want to be asked about merge conflicts. A branch that conflicts with its base is work for the run, like a red check, and the run clears it without him.
+
+- **Find them.** `git fetch origin <base>`, then `git merge-tree --write-tree --name-only HEAD origin/<base>`. Exit 1 means conflicts, with the files listed. It touches nothing in the checkout.
+- **Resolve them.** Take the hold if you do not have it. Run `git merge origin/<base>`, which leaves the conflicted files marked, then `t3_thread_send` to the orchestrator thread:
+
+  ```
+  The branch conflicts with <base>. A merge is in progress in the checkout, and these files carry conflict markers: <files>. Follow the Conflicts section of <skill>/orchestrator.md.
+  ```
+
+  Its report wakes you. Give it the root check of step 4, then stage the resolved files, commit the merge and push. Find again: the base may have moved meanwhile.
+
+- **Watch.** `watch_pull_request` on the PR, `until: "checks"`, so a conflict that appears after the run wakes you. This is hugo's explicit ask, and it stands in place of unwatching at handback. On a conflict wake, find and resolve as above, then tell him in one line what was merged. On any other wake, say in one line what happened and do nothing more unless he asks. Once the PR is merged or closed, `unwatch_pull_request`.
+
+Only a `BLOCKED` from the orchestrator agent brings a conflict to hugo: the two sides want things that cannot both hold, and choosing is his.
+
 ## Steps
 
 1. **Resolve the targets.** Take the table's defaults, apply the session's overrides and the Limits rotation, and confirm both agents against `orchestrator_capabilities`. A target the listing lacks ends the run: tell the user which one. A substitute model is a different run. The default swarm model's `google-vertex/` twin is the `eu` region, which answers 404 for it. The swarm fallback is hugo's latest GPT Sol in opencode: if `orchestrator_capabilities` with `search: "sol"` lists a newer `openai/gpt-<version>-sol` under `opencode` than the table's, use that one.
@@ -120,12 +137,14 @@ The swarm agent failing is the orchestrator agent's to handle: it retries, then 
    The orchestrator agent fixes what it finds before it answers, so the answer may carry a new final report: use the newest. Every new report gets its own root check. A report that is a blocker only the user can clear skips this step and the next.
 
 5. **Open the draft PR.** The work sits uncommitted in the checkout. Saying "huen-mode" is the user's standing go-ahead for this step.
-   - Commit exactly the files the report lists, on a branch of their own when the checkout is on the default branch. Push, open the PR as a draft, and link it to this thread.
+   - Commit exactly the files the report lists, on a branch of their own when the checkout is on the default branch.
+   - Find conflicts with the base, and resolve them as Conflicts says, before the PR exists.
+   - Push, open the PR as a draft, and link it to this thread.
    - The body is the report: the goal, what was built, the root check's answer, each check with its result, what is open. Red checks go first.
    - No PR when the user said "no PR" for this run, the work is outside a git repo, or the repo has no remote. Say which.
 
    Done when the PR's URL exists, or the reason there is none is stated.
 
-6. **Relay the wake-up, then release the hold.** Give the user the PR link, what was built, the root check's answer, each check with its result, and everything left open, as reported. For a blocker, give the question the orchestrator agent needs answered.
+6. **Relay the wake-up, release the hold, and watch the PR.** The watch is the turn's last tool call. Give the user the PR link, what was built, the root check's answer, each check with its result, and everything left open, as reported. For a blocker, give the question the orchestrator agent needs answered.
 
 The user's answer to a blocker, and any later change to the same work, goes to the same orchestrator thread with `t3_thread_send`, so the run stays three threads. Take the hold again and continue from step 3. The result goes to the same PR as a new commit.
